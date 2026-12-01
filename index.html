@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador SGC Superpave</title>
+  <meta name="description" content="Simulação 3D do ensaio de compactação giratória Superpave (AASHTO T 312) com modelo físico de densificação e DEM.">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+    }
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.0/lib/browser/math.js"></script>
+</head>
+<body>
+<div class="app">
+  <!-- =================== PAINEL DE CONTROLE =================== -->
+  <aside class="panel controls">
+    <header class="brand">
+      <div class="logo">SGC</div>
+      <div>
+        <h1>Compactador Giratório Superpave</h1>
+        <p>AASHTO T 312 · simulação física 3D</p>
+      </div>
+    </header>
+
+    <section>
+      <h2>Material</h2>
+      <label>Categoria
+        <select id="kind">
+          <option value="asphalt">Mistura asfáltica</option>
+          <option value="soil">Solo / material granular</option>
+        </select>
+      </label>
+
+      <div id="grp-asphalt">
+        <label>Mistura (preset)
+          <select id="preset"></select>
+        </label>
+        <label>Agregado <select id="aggregate"></select></label>
+        <div class="row2">
+          <label>TMN <select id="nmas"></select></label>
+          <label>Graduação <select id="gradation"></select></label>
+        </div>
+        <label>Ligante <select id="binder"></select></label>
+        <label class="range">Teor de ligante, Pb <output id="Pb-o"></output>
+          <input type="range" id="Pb" min="3" max="8" step="0.1" value="5.0">
+        </label>
+        <label class="range">Temperatura de compactação <output id="T-o"></output>
+          <input type="range" id="T" min="100" max="190" step="1" value="150">
+        </label>
+        <p class="hint" id="viscInfo"></p>
+        <details>
+          <summary>Propriedades avançadas</summary>
+          <div class="row3">
+            <label>Gsb <input type="number" id="Gsb" step="0.001"></label>
+            <label>Gse <input type="number" id="Gse" step="0.001"></label>
+            <label>φ (°) <input type="number" id="phi" step="0.5"></label>
+          </div>
+          <div class="row3">
+            <label>A <input type="number" id="A" step="0.001"></label>
+            <label>VTS <input type="number" id="VTS" step="0.001"></label>
+            <label>Gb <input type="number" id="Gb" step="0.001"></label>
+          </div>
+        </details>
+      </div>
+
+      <div id="grp-soil" hidden>
+        <label>Tipo de solo <select id="soil"></select></label>
+        <label class="range">Umidade, w <output id="w-o"></output>
+          <input type="range" id="w" min="2" max="30" step="0.1" value="18">
+        </label>
+        <p class="hint" id="soilInfo"></p>
+        <details>
+          <summary>Propriedades avançadas</summary>
+          <div class="row2">
+            <label>Gs <input type="number" id="Gs" step="0.01"></label>
+            <label>w ótima (%) <input type="number" id="wopt" step="0.1"></label>
+          </div>
+          <div class="row2">
+            <label>φ (°) <input type="number" id="sphi" step="0.5"></label>
+            <label>c (kPa) <input type="number" id="sc" step="1"></label>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section>
+      <h2>Ensaio</h2>
+      <div id="grp-traffic">
+        <label>Tráfego de projeto (N ESAL)
+          <select id="traffic"></select>
+        </label>
+        <label>Compactar até
+          <select id="stopAt">
+            <option value="nmax">N máximo (verificação completa)</option>
+            <option value="ndes">N de projeto</option>
+          </select>
+        </label>
+      </div>
+      <label id="grp-nsoil" hidden>Número de giros
+        <input type="number" id="Nsoil" min="10" max="400" step="5" value="100">
+      </label>
+      <label class="range">Pressão vertical <output id="pressure-o"></output>
+        <input type="range" id="pressure" min="200" max="800" step="10" value="600">
+      </label>
+      <label class="range">Ângulo de giro interno <output id="angle-o"></output>
+        <input type="range" id="angle" min="0.80" max="1.60" step="0.01" value="1.16">
+      </label>
+      <label class="range">Velocidade de giro <output id="rpm-o"></output>
+        <input type="range" id="rpm" min="10" max="60" step="1" value="30">
+      </label>
+      <div class="row2">
+        <label>Molde
+          <select id="diameter">
+            <option value="150">Ø 150 mm</option>
+            <option value="100">Ø 100 mm</option>
+          </select>
+        </label>
+        <label>Massa (g) <input type="number" id="mass" step="10" value="4700"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="massAuto" checked> Massa automática (h = 115 mm em N de projeto)</label>
+    </section>
+
+    <section>
+      <h2>Simulação</h2>
+      <label class="range">Velocidade da simulação <output id="speed-o"></output>
+        <input type="range" id="speed" min="0" max="8" step="1" value="3">
+      </label>
+      <label class="range">Partículas DEM <output id="nPart-o"></output>
+        <input type="range" id="nPart" min="0" max="700" step="25" value="300">
+      </label>
+      <label class="range">Exagero visual do ângulo <output id="exag-o"></output>
+        <input type="range" id="exag" min="1" max="10" step="0.5" value="5">
+      </label>
+      <label>Cor das partículas
+        <select id="colorMode">
+          <option value="material">Material</option>
+          <option value="speed">Velocidade (mobilidade)</option>
+          <option value="height">Posição vertical</option>
+        </select>
+      </label>
+      <div class="row2">
+        <label class="check"><input type="checkbox" id="cutaway" checked> Molde em corte</label>
+        <label class="check"><input type="checkbox" id="showMatrix" checked> Matriz fina</label>
+      </div>
+    </section>
+  </aside>
+
+  <!-- =================== VISUALIZAÇÃO 3D =================== -->
+  <main class="viewport">
+    <div id="three"></div>
+    <div class="hud">
+      <div class="phase" id="phase">Pronto</div>
+      <div class="hud-grid">
+        <div><span>Giros</span><b id="hN">0</b></div>
+        <div><span>Altura</span><b id="hH">–</b></div>
+        <div><span id="hGlabel">%Gmm</span><b id="hG">–</b></div>
+        <div><span>Vazios</span><b id="hVa">–</b></div>
+        <div><span>τ cisalh.</span><b id="hTau">–</b></div>
+        <div><span>Tempo</span><b id="hT">0 s</b></div>
+      </div>
+      <div class="bar"><div id="progress"></div></div>
+    </div>
+    <div class="toolbar">
+      <button id="btnStart" class="primary">▶ Iniciar</button>
+      <button id="btnReset">↺ Reiniciar</button>
+      <button id="btnCam">⌖ Câmera</button>
+      <button id="btnCsv" disabled>⤓ CSV</button>
+    </div>
+    <div class="legend" id="legend"></div>
+  </main>
+
+  <!-- =================== RESULTADOS =================== -->
+  <aside class="panel results">
+    <section>
+      <h2>Curva de compactação</h2>
+      <div class="chart"><canvas id="cG"></canvas></div>
+    </section>
+    <section class="two">
+      <div>
+        <h3>Altura do CP</h3>
+        <div class="chart small"><canvas id="cH"></canvas></div>
+      </div>
+      <div>
+        <h3>Resistência ao cisalhamento</h3>
+        <div class="chart small"><canvas id="cT"></canvas></div>
+      </div>
+    </section>
+    <section>
+      <h2>Critérios / resultados</h2>
+      <table id="results"></table>
+      <p class="fit" id="fit"></p>
+    </section>
+    <section>
+      <h2>Parâmetros físicos do modelo</h2>
+      <table id="params"></table>
+    </section>
+  </aside>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
