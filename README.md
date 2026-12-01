@@ -13,6 +13,17 @@ node serve.mjs          # http://localhost:8080
 ```
 
 Também funciona com a extensão *Live Server* do VS Code ou `npx serve .`.
+
+## Deploy na Vercel
+
+O projeto é um site estático, sem etapa de build. O arquivo `vercel.json` já define `framework: null`,
+build vazio e a raiz (`.`) como diretório de saída.
+
+* **Pelo painel:** *Add New → Project* → importe o repositório. Deixe *Framework Preset = Other* e o
+  *Root Directory* na raiz, depois clique em *Deploy*.
+* **Pela CLI:** `npx vercel` (prévia) ou `npx vercel --prod` (produção).
+
+O `.vercelignore` exclui do deploy os arquivos usados só no desenvolvimento local (`serve.mjs` etc.).
 As bibliotecas vêm de CDN (jsDelivr): **three.js 0.160** (render 3D/PBR), **cannon-es 0.20** (física de corpos
 rígidos/DEM), **math.js 12.4** (álgebra/regressão) e **Chart.js 4.4** (gráficos).
 

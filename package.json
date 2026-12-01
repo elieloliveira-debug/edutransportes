@@ -1,0 +1,11 @@
+{
+  "name": "edutransportes-sgc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulador 3D do Compactador Giratório Superpave (SGC)",
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs"
+  },
+  "license": "MIT"
+}
